@@ -6,6 +6,26 @@ The project is being built incrementally to understand and implement production-
 
 The project combines a custom Retrieval-Augmented Generation (RAG) pipeline with LLM-powered answer generation to provide context-aware interview assistance.
 
+## What works today
+
+- **Custom RAG pipeline**: loaders (PDF, HTML, Markdown, text) → chunking → embeddings → in-memory vector store → retrieval → cross-encoder reranking → context building → grounded answer generation.
+- **Adaptive interview loop** (`src/interview_session.py`):
+  - an **Interviewer agent** asks one question at a time and adapts difficulty to your running score and weak areas,
+  - an **Evaluator agent** scores each answer (technical accuracy, concept coverage, depth, communication) using the LLM *plus* deterministic tools,
+  - **session memory** and a **performance analyzer** track scores, repeated weaknesses and missed concepts across the session.
+- **Deterministic answer-quality tools**: STAR-structure checker, concept relevance scorer, filler-word detector.
+- **Pluggable LLM layer**: Groq or local Ollama, selected with `LLM_PROVIDER` in `.env`.
+- **Unit tests** for the RAG components, agents, tools, memory and providers (LLMs are replaced with fakes, so tests run offline).
+
+## Run an interview
+
+```bash
+uv sync
+uv run python src/interview_session.py
+```
+
+Pick a topic (e.g. `RAG`, `Agents`), answer each question, type `exit` to see the session summary.
+
 ## Project Goals
 
 The project is being built incrementally to understand and implement production-style Generative AI concepts.
@@ -22,14 +42,11 @@ Current focus:
 - Context construction
 - LLM answer generation
 
-Future capabilities may include:
+Next capabilities:
 
-- Interview question generation
-- Candidate answer evaluation
-- Interview feedback
-- Memory
-- Agent-based workflows
-- RAG evaluation
+- Grounding interview questions and expected concepts in the RAG knowledge base
+- RAG evaluation (retrieval precision/recall, faithfulness)
+- Persistent interview history across sessions
 - API deployment
 - Production vector databases
 
@@ -112,45 +129,22 @@ Final Answer
 
 ```text
 genai-interview-iq/
-│
-├── README.md
-├── pyproject.toml
-│
 ├── src/
-│   │
-│   ├── config/
-│   │   └── settings.py
-│   │
-│   ├── knowledge/
-│   │   └── documents/
-│   │       ├── rag.md
-│   │       ├── agents.md
-│   │       └── sample.html
-│   │
-│   └── rag/
-│       ├── __init__.py
-│       ├── chunker.py
-│       ├── embeddings.py
-│       ├── indexer.py
-│       ├── vector_store.py
-│       ├── retriever.py
-│       ├── reranker.py
-│       ├── context_builder.py
-│       ├── generator.py
-│       ├── rag_pipeline.py
-│       │
-│       └── loaders/
-│           ├── __init__.py
-│           └── document_loader.py
-│
+│   ├── interview_session.py      # CLI interview loop
+│   ├── agents/                   # InterviewerAgent, EvaluatorAgent
+│   ├── tools/                    # STAR checker, relevance scorer, filler detector
+│   ├── memory/                   # session memory
+│   ├── evaluation/               # performance analyzer, concept tracker
+│   ├── llm/                      # BaseLLMProvider, Groq, Ollama, factory
+│   ├── rag/                      # loaders, chunker, embeddings, vector store,
+│   │                             # retriever, reranker, context builder, generator
+│   ├── app/factory.py            # wires the RAG application together
+│   ├── config/settings.py        # pydantic settings from .env
+│   └── knowledge/documents/      # knowledge base
 └── tests/
-    ├── test_document_loader.py
-    ├── test_embeddings.py
-    ├── test_indexer.py
-    ├── test_retriever.py
-    ├── test_reranker.py
-    ├── test_rag_pipeline.py
-    └── test_context_builder.py
+    ├── unit/
+    ├── integration/
+    └── manual/
 ```
 
 ---
@@ -428,7 +422,8 @@ No hybrid search
 No metadata filtering
 No automated RAG evaluation
 Limited document corpus
-No conversation memory
+Session memory is in-process only (lost when the app stops)
+Interview questions are not yet grounded in the RAG knowledge base
 No answer citation validation
 No production observability
 ---
@@ -470,11 +465,13 @@ uv sync
 
 # Environment Variables
 
-Create a `.env` file:
+Create a `.env` file (see `.env.example`):
 
 ```text
+LLM_PROVIDER=groq            # or: ollama
 GROQ_API_KEY=your_api_key_here
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=openai/gpt-oss-20b
+OLLAMA_MODEL=llama3.2        # only for LLM_PROVIDER=ollama
 ```
 
 Do not commit your `.env` file to GitHub.
@@ -489,47 +486,19 @@ Add this to `.gitignore`:
 
 # Running Tests
 
-Document loader:
+Unit tests (fast, no API key needed):
 
 ```bash
-uv run python tests/test_document_loader.py
+uv run pytest tests/unit
 ```
 
-Embeddings:
+Integration tests (download the embedding and reranker models):
 
 ```bash
-uv run python tests/test_embeddings.py
+uv run pytest tests/integration
 ```
 
-Indexer:
-
-```bash
-uv run python tests/test_indexer.py
-```
-
-Retriever:
-
-```bash
-uv run python tests/test_retriever.py
-```
-
-Reranker:
-
-```bash
-uv run python tests/test_reranker.py
-```
-
-RAG Pipeline:
-
-```bash
-uv run python tests/test_rag_pipeline.py
-```
-
-Context Builder:
-
-```bash
-uv run python tests/test_context_builder.py
-```
+`tests/manual/` contains scripts I used to try each component by hand against a real LLM.
 
 ---
 

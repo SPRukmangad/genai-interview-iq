@@ -1,7 +1,7 @@
 [project]
 name = "genai-interview-iq"
 version = "0.1.0"
-description = "Add your description here"
+description = "Adaptive GenAI interview practice: custom RAG pipeline, interviewer and evaluator agents, answer-quality tools"
 readme = "README.md"
 authors = [
     { name = "SPRukmangad", email = "rukmangadsaurabh@gmail.com" }
