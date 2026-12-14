@@ -1,7 +1,8 @@
 from agents.evaluator import EvaluatorAgent
 from agents.interviewer import InterviewerAgent
+from evaluation.concept_tracker import ConceptTracker
 from evaluation.performance_analyzer import PerformanceAnalyzer
-from llm.groq_provider import GroqProvider
+from llm.factory import create_llm_provider
 from memory.session_memory import InMemorySessionMemory
 
 
@@ -11,7 +12,7 @@ def main():
     print("      GENAI INTERVIEW IQ")
     print("================================\n")
 
-    llm = GroqProvider()
+    llm = create_llm_provider()
 
     interviewer = InterviewerAgent(llm)
     evaluator = EvaluatorAgent(llm)
@@ -19,6 +20,8 @@ def main():
     memory = InMemorySessionMemory()
 
     analyzer = PerformanceAnalyzer(memory)
+
+    concept_tracker = ConceptTracker()
 
     topic = input("Enter interview topic (example: RAG, LLM, Agents): ")
 
@@ -43,9 +46,14 @@ def main():
         if answer.lower() == "exit":
             break
 
-        # Temporary expected concepts
-        # We will improve this later using RAG
-        expected_concepts = []
+        # Concepts a strong answer should cover.
+        # Used by the deterministic relevance scorer.
+        expected_concepts = interviewer.get_expected_concepts(
+            question=question,
+            topic=topic,
+        )
+
+        concept_tracker.add_concepts(expected_concepts)
 
         evaluation = evaluator.evaluate(
             question=question,
@@ -71,6 +79,11 @@ def main():
         for metric, score in scores.items():
             print(f"{metric}: {score}")
 
+        relevance = evaluation["tool_results"]["relevance_analysis"]
+
+        print(f"\nConcept relevance: {relevance['score']}")
+        print(f"Missed concepts: {', '.join(relevance['missing_concepts']) or 'none'}")
+
         print("\nFeedback:")
         print(llm_evaluation["interview_ready_feedback"])
 
@@ -84,6 +97,15 @@ def main():
             print(f"{key}: {value}")
 
         print("\n--------------------------------")
+
+    print("\n===== SESSION SUMMARY =====\n")
+
+    final_performance = analyzer.analyze()
+
+    print(f"Questions answered: {final_performance['total_questions']}")
+    print(f"Average score: {final_performance['average_overall_score']}")
+    print(f"Concepts tested: {', '.join(concept_tracker.get_tested_concepts()) or 'none'}")
+    print(f"Topics to revise: {', '.join(final_performance['missing_concepts']) or 'none'}")
 
 
 if __name__ == "__main__":

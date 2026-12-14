@@ -1,3 +1,5 @@
+import json
+
 from llm.base import BaseLLMProvider
 
 
@@ -302,3 +304,53 @@ class InterviewerAgent:
         response = self.llm.chat(messages)
 
         return response.strip()
+
+    def get_expected_concepts(
+        self,
+        question: str,
+        topic: str = "Generative AI",
+    ) -> list[str]:
+        """
+        Ask the LLM which key concepts a strong answer to this
+        question should mention. The relevance scorer uses this
+        list to check the candidate's answer.
+        """
+
+        messages = [
+            {
+                "role": "system",
+                "content": """
+        You are an expert GenAI interviewer.
+
+        List the key technical concepts that a strong answer to the
+        given interview question must mention.
+
+        Rules:
+        - Return between 3 and 6 concepts.
+        - Each concept must be a short phrase of 1 to 3 words,
+        the way a candidate would actually say it (e.g. "chunking",
+        "cosine similarity", "reranking").
+        - Return only a JSON array of strings. No markdown, no explanation.
+        """,
+            },
+            {
+                "role": "user",
+                "content": f"Topic: {topic}\n\nQuestion: {question}",
+            },
+        ]
+
+        response = self.llm.chat(messages, temperature=0.0)
+
+        start = response.find("[")
+        end = response.rfind("]")
+
+        if start == -1 or end == -1:
+            return []
+
+        try:
+            concepts = json.loads(response[start : end + 1])
+
+        except json.JSONDecodeError:
+            return []
+
+        return [str(concept).strip() for concept in concepts if str(concept).strip()]
