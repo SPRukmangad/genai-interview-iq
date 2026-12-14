@@ -7,9 +7,15 @@ class Settings(BaseSettings):
     environment variables and the .env file.
     """
 
-    groq_api_key: str
+    llm_provider: str = "groq"
+
+    groq_api_key: str = ""
 
     groq_model: str = "openai/gpt-oss-20b"
+
+    ollama_host: str = "http://localhost:11434"
+
+    ollama_model: str = "llama3.2"
 
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 

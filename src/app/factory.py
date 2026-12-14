@@ -1,5 +1,5 @@
 from config.settings import settings
-from llm.groq_provider import GroqProvider
+from llm.factory import create_llm_provider
 from rag.chunker import TextChunker
 from rag.context_builder import ContextBuilder
 from rag.embeddings import EmbeddingModel
@@ -81,7 +81,7 @@ def create_rag_application() -> tuple[RAGPipeline, RAGIndexer]:
     # Generation
     # -----------------------------------
 
-    llm_provider = GroqProvider()
+    llm_provider = create_llm_provider()
 
     generator = Generator(
         llm=llm_provider,

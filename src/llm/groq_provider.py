@@ -11,6 +11,9 @@ class GroqProvider(BaseLLMProvider):
     """
 
     def __init__(self):
+        if not settings.groq_api_key:
+            raise ValueError("GROQ_API_KEY is not set. Add it to your .env file.")
+
         self.client = ChatGroq(
             api_key=settings.groq_api_key,
             model=settings.groq_model,
