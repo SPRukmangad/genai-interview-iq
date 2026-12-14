@@ -1,6 +1,6 @@
 from groq import Groq
 
-from config import settings
+from config.settings import settings
 
 client = Groq(api_key=settings.groq_api_key)
 

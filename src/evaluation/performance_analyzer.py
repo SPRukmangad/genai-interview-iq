@@ -23,7 +23,8 @@ class PerformanceAnalyzer:
                 "average_depth": 0,
                 "average_communication": 0,
                 "total_fillers": 0,
-                "weakest_areas": [],
+                "top_weaknesses": [],
+                "missing_concepts": [],
             }
 
         overall_scores = []

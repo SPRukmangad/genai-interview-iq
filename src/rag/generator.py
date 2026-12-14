@@ -17,8 +17,6 @@ class Generator:
             {
                 "role": "system",
                 "content": """
-    ```
-
     You are a helpful GenAI interview preparation assistant.
 
     Answer the user's question using only the provided context.

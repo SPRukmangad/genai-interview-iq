@@ -82,6 +82,24 @@ class EvaluatorAgent:
     def __init__(self, llm: BaseLLMProvider):
         self.llm = llm
 
+    @staticmethod
+    def parse_json_response(response: str) -> dict:
+        """
+        Parse the LLM response as JSON.
+
+        Models sometimes wrap JSON in ```json fences or add a
+        sentence before it, even when told not to. So we take
+        the text between the first '{' and the last '}'.
+        """
+
+        start = response.find("{")
+        end = response.rfind("}")
+
+        if start == -1 or end == -1:
+            raise json.JSONDecodeError("No JSON object found", response, 0)
+
+        return json.loads(response[start : end + 1])
+
     def evaluate(
         self,
         question: str,
@@ -134,7 +152,7 @@ class EvaluatorAgent:
         feedback = self.llm.chat(messages)
 
         try:
-            structured_feedback = json.loads(feedback)
+            structured_feedback = self.parse_json_response(feedback)
 
         except json.JSONDecodeError:
             structured_feedback = {
@@ -156,6 +174,7 @@ class EvaluatorAgent:
             "question": question,
             "answer": answer,
             "question_type": question_type,
+            "expected_concepts": expected_concepts,
             "tool_results": {
                 "filler_analysis": filler_result,
                 "star_analysis": star_result,
