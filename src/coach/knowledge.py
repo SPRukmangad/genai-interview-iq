@@ -15,7 +15,7 @@ SUPPORTED = {".html", ".htm", ".md", ".txt", ".pdf"}
 
 # Folders that hold code, static sites or mac metadata rather than notes
 SKIP_PARTS = {"__MACOSX", "node_modules", ".venv", "static", "weekend-sessions",
-              "weekend-sessions-main", "voice-interviewer", "component_evals"}
+              "weekend-sessions-main", "voice-interviewer", "component_evals", "raw"}
 
 
 def read_text(path: Path) -> str:
@@ -156,10 +156,27 @@ class KnowledgeBase:
                 )
             )
 
-        print(f"[knowledge] embedding {len(chunks)} chunks from {len(self.sources)} files "
-              "(one-time, a few minutes)...")
+        # Reuse embeddings of chunks that were already indexed: only new or
+        # changed text needs the (slow, CPU) embedding model.
+        previous: dict[str, object] = {}
 
-        embeddings = self.embedding_model.embed_texts([chunk["content"] for chunk in chunks])
+        if (self.cache_dir / "documents.json").exists():
+            old = InMemoryVectorStore.load(str(self.cache_dir))
+            previous = {
+                f"{doc['source']}|{doc['content']}": emb
+                for doc, emb in zip(old.documents, old.embeddings)
+            }
+
+        keys = [f"{chunk['source']}|{chunk['content']}" for chunk in chunks]
+        missing = [i for i, key in enumerate(keys) if key not in previous]
+
+        print(f"[knowledge] {len(chunks)} chunks from {len(self.sources)} files; "
+              f"embedding {len(missing)} new chunks...")
+
+        new_embeddings = self.embedding_model.embed_texts([chunks[i]["content"] for i in missing]) if missing else []
+        fresh = dict(zip(missing, new_embeddings))
+
+        embeddings = [fresh[i] if i in fresh else previous[keys[i]] for i in range(len(chunks))]
 
         self.store = InMemoryVectorStore()
 
