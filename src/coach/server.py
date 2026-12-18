@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from coach.interview import CONCEPT_TOPICS, InterviewCoach
 from coach.knowledge import KnowledgeBase
+from coach.learn import LessonBuilder, Progress
 from coach.speech import Speaker, split_sentences, transcribe
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -26,6 +27,8 @@ print("[coach] loading knowledge base...")
 knowledge = KnowledgeBase().load_or_build()
 coach = InterviewCoach(knowledge)
 speaker = Speaker()
+lessons = LessonBuilder(knowledge)
+progress = Progress()
 
 app = FastAPI(title="GenAI Interview IQ - Voice Coach")
 
@@ -42,6 +45,23 @@ class StartRequest(BaseModel):
 class SpeakRequest(BaseModel):
     text: str
     voice: str = "female"
+
+
+class QuizResult(BaseModel):
+    topic: str
+    correct: int
+    total: int
+
+
+class Rating(BaseModel):
+    session_id: str
+    stars: int
+    comment: str = ""
+
+
+class Confidence(BaseModel):
+    topic: str
+    level: int
 
 
 def get_session(session_id: str):
@@ -123,6 +143,38 @@ def end(session_id: str):
     get_session(session_id)
 
     return coach.debrief(session_id)
+
+
+@app.get("/api/learn/{topic}")
+def learn(topic: str, refresh: bool = False):
+
+    try:
+        return lessons.lesson(topic, refresh=refresh)
+    except KeyError:
+        raise HTTPException(404, f"Unknown topic: {topic}")
+
+
+@app.post("/api/quiz")
+def quiz(result: QuizResult):
+    progress.add_quiz(result.topic, result.correct, result.total)
+    return progress.readiness()
+
+
+@app.post("/api/rate")
+def rate(rating: Rating):
+    progress.add_rating(rating.session_id, rating.stars, rating.comment)
+    return {"ok": True}
+
+
+@app.post("/api/confidence")
+def confidence(item: Confidence):
+    progress.set_confidence(item.topic, item.level)
+    return {"ok": True}
+
+
+@app.get("/api/readiness")
+def readiness():
+    return progress.readiness()
 
 
 @app.get("/api/history")

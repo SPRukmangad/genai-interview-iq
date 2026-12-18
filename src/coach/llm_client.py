@@ -72,12 +72,12 @@ def chat(
     raise RuntimeError(f"All models failed: {last_error}")
 
 
-def chat_json(messages: list[dict], model: str, temperature: float = 0.2) -> dict:
+def chat_json(messages: list[dict], model: str, temperature: float = 0.2, max_tokens: int = 2500) -> dict:
     """
     Chat that must return a JSON object. Tolerates text around the JSON.
     """
 
-    text = chat(messages, model=model, temperature=temperature, json_mode=True, max_tokens=2500)
+    text = chat(messages, model=model, temperature=temperature, json_mode=True, max_tokens=max_tokens)
 
     start, end = text.find("{"), text.rfind("}")
 

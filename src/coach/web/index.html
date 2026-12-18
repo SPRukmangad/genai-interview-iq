@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interview IQ · Voice Interview</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=2">
 </head>
 <body>
+
+<nav id="nav" class="nav">
+  <button data-screen="setup" class="on">🎙️ Interview</button>
+  <button data-screen="learn">📚 Learn</button>
+  <button data-screen="ready">📈 Readiness</button>
+</nav>
 
 <!-- ============ SETUP ============ -->
 <section id="setup" class="screen active">
@@ -95,6 +101,41 @@
   </div>
 </section>
 
+<!-- ============ LEARN: topic picker ============ -->
+<section id="learn" class="screen">
+  <header class="brand">
+    <div class="logo-orb"></div>
+    <div>
+      <h1>Learn the concepts</h1>
+      <p>Bite-size animated cards from your own notes, then a quiz. Get it right on paper, then say it out loud in a voice drill.</p>
+    </div>
+  </header>
+  <div id="learnNext" class="next-strip"></div>
+  <div id="topicGrid" class="topic-grid"></div>
+</section>
+
+<!-- ============ LESSON ============ -->
+<section id="lesson" class="screen">
+  <div class="lesson-top">
+    <button id="lessonBack" class="ghost">← Topics</button>
+    <div class="lesson-title" id="lessonTitle"></div>
+    <div class="xp" id="xp">⚡ 0 XP</div>
+  </div>
+  <div class="dots" id="dots"></div>
+  <div id="lessonStage" class="lesson-stage"></div>
+  <div class="lesson-nav">
+    <button id="prevBtn" class="ghost">← Back</button>
+    <button id="nextBtn" class="primary slim">Next →</button>
+  </div>
+  <p class="hint center">Keyboard: ← → to move, 1–4 to answer.</p>
+  <canvas id="confetti"></canvas>
+</section>
+
+<!-- ============ READINESS ============ -->
+<section id="ready" class="screen">
+  <div id="readyReport"></div>
+</section>
+
 <!-- ============ INTERVIEW ============ -->
 <section id="interview" class="screen">
   <div class="topbar">
@@ -136,9 +177,16 @@
 <!-- ============ DEBRIEF ============ -->
 <section id="debrief" class="screen">
   <div id="report"></div>
-  <div class="center"><button id="againBtn" class="primary">Start another interview</button></div>
+  <div class="panel rate-box">
+    <h2>How was this interview?</h2>
+    <div class="stars" id="stars"><button data-s="1">★</button><button data-s="2">★</button><button data-s="3">★</button><button data-s="4">★</button><button data-s="5">★</button></div>
+    <textarea id="rateComment" rows="2" placeholder="Optional: what felt realistic, what didn't, what to improve"></textarea>
+    <p class="hint" id="rateMsg"></p>
+  </div>
+  <div class="center"><button id="againBtn" class="primary">Start another interview</button> <button id="toReadyBtn" class="ghost">📈 See my readiness</button></div>
 </section>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=2"></script>
+<script src="/static/learn.js?v=2"></script>
 </body>
 </html>
