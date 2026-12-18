@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import numpy as np
 
 
@@ -10,6 +13,33 @@ class InMemoryVectorStore:
     def __init__(self):
         self.documents = []
         self.embeddings = []
+
+    def save(self, directory: str):
+        """
+        Persist the store to disk so large knowledge bases
+        don't need to be re-embedded on every start.
+        """
+
+        path = Path(directory)
+        path.mkdir(parents=True, exist_ok=True)
+
+        np.save(path / "embeddings.npy", np.array(self.embeddings))
+
+        (path / "documents.json").write_text(
+            json.dumps(self.documents, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+    @classmethod
+    def load(cls, directory: str) -> "InMemoryVectorStore":
+
+        path = Path(directory)
+
+        store = cls()
+        store.documents = json.loads((path / "documents.json").read_text(encoding="utf-8"))
+        store.embeddings = list(np.load(path / "embeddings.npy"))
+
+        return store
 
     def add(
         self,
@@ -27,32 +57,25 @@ class InMemoryVectorStore:
         top_k: int = 3,
     ) -> list[dict]:
 
+        if not self.documents:
+            return []
+
+        # One matrix multiplication instead of a Python loop:
+        # (n_chunks x dim) @ (dim,) -> n_chunks similarity scores
+        matrix = np.vstack(self.embeddings)
         query_vector = np.array(query_embedding)
 
-        results = []
+        norms = np.linalg.norm(matrix, axis=1) * np.linalg.norm(query_vector)
+        norms[norms == 0] = 1.0
 
-        for document, embedding in zip(
-            self.documents,
-            self.embeddings,
-        ):
-            similarity = self.cosine_similarity(
-                query_vector,
-                embedding,
-            )
+        similarities = (matrix @ query_vector) / norms
 
-            results.append(
-                {
-                    "document": document,
-                    "score": float(similarity),
-                }
-            )
+        best = np.argsort(-similarities)[:top_k]
 
-        results.sort(
-            key=lambda item: item["score"],
-            reverse=True,
-        )
-
-        return results[:top_k]
+        return [
+            {"document": self.documents[i], "score": float(similarities[i])}
+            for i in best
+        ]
 
     @staticmethod
     def cosine_similarity(
