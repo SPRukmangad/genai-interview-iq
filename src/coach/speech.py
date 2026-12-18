@@ -20,9 +20,19 @@ STT_PROMPT = (
 HALLUCINATIONS = {"thank you.", "thanks for watching.", "you", "bye.", "thank you for watching."}
 
 
+def _field(segment, name: str, default: float) -> float:
+    value = segment.get(name) if isinstance(segment, dict) else getattr(segment, name, None)
+    return default if value is None else float(value)
+
+
 def transcribe(audio_bytes: bytes, filename: str = "answer.webm") -> str:
     """
     Speech-to-text with Groq Whisper.
+
+    Whisper "hallucinates" plausible words on noise, music or very short
+    clips. verbose_json gives a confidence per segment, so we drop
+    segments that are probably not speech (high no_speech_prob) or
+    that Whisper itself is unsure about (low avg_logprob).
     """
 
     result = groq_client().audio.transcriptions.create(
@@ -31,11 +41,22 @@ def transcribe(audio_bytes: bytes, filename: str = "answer.webm") -> str:
         language="en",
         prompt=STT_PROMPT,
         temperature=0.0,
+        response_format="verbose_json",
     )
 
-    text = (result.text or "").strip()
+    segments = getattr(result, "segments", None) or []
 
-    return "" if text.lower() in HALLUCINATIONS else text
+    if segments:
+        kept = [
+            (s.get("text") if isinstance(s, dict) else s.text).strip()
+            for s in segments
+            if _field(s, "no_speech_prob", 0.0) < 0.5 and _field(s, "avg_logprob", 0.0) > -1.0
+        ]
+        text = " ".join(t for t in kept if t)
+    else:
+        text = (result.text or "").strip()
+
+    return "" if text.lower().strip() in HALLUCINATIONS else text
 
 
 def split_sentences(text: str) -> list[str]:

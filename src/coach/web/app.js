@@ -23,6 +23,8 @@ function segmented(id, key) {
 }
 segmented("minutes", "minutes");
 segmented("mode", "mode");
+segmented("interrupt", "interruptMode");
+S.interruptMode = "on";
 segmented("coaching", "coachingMode");
 S.mode = "interview"; S.coachingMode = "on"; S.focus = new Set();
 $("mode").addEventListener("click", () => {
@@ -139,6 +141,7 @@ function stopSpeaking() { speakToken++; if (playing) { try { playing.stop(); } c
 
 // ---------------------------------------------------------------- the conversation loop
 
+let runMs = 0;   // consecutive loud frames: a real voice is sustained, a bump or click is not
 let speechOn = false, speechStart = 0, lastVoice = 0, voicedMs = 0, bargeMs = 0, interruptedFlag = false, silenceHintShown = false, listenStart = 0;
 
 function setState(state) {
@@ -167,7 +170,7 @@ function addTranscript(who, text) {
 function beginListening() {
   if (S.state === "ended") return;
   setState("listening");
-  speechOn = interruptedFlag; voicedMs = 0; silenceHintShown = false;
+  speechOn = interruptedFlag; voicedMs = interruptedFlag ? 300 : 0; runMs = 0; silenceHintShown = false;
   listenStart = performance.now();
   if (!interruptedFlag) { startRecorder(); speechStart = 0; }
   lastVoice = performance.now();
@@ -185,17 +188,26 @@ function tick() {
   $("orb").style.setProperty("--level", Math.min(1, out).toFixed(3));
 
   if (S.state === "speaking") {
-    // Barge-in: the candidate starts talking over the interviewer
-    bargeMs = level > threshold * 1.8 ? bargeMs + 50 : 0;
-    if (bargeMs >= 300) {
+    // Barge-in: the candidate starts talking over the interviewer.
+    // Needs a clearly louder, sustained voice so the interviewer's own
+    // audio leaking from the speakers doesn't interrupt itself.
+    bargeMs = S.allowInterrupt && level > threshold * 2.6 ? bargeMs + 50 : 0;
+    if (bargeMs >= 450) {
       bargeMs = 0; stopSpeaking(); interruptedFlag = true;
       startRecorder(); speechStart = now; voicedMs = 300;
       beginListening();
     }
   } else if (S.state === "listening") {
     if (level > threshold) {
-      voicedMs += 50; lastVoice = now;
-      if (!speechOn && voicedMs >= 150) { speechOn = true; speechStart = now; caption(""); }
+      runMs += 50; voicedMs += 50; lastVoice = now;
+      if (!speechOn && runMs >= 250) { speechOn = true; speechStart = now - runMs; caption(""); }
+    } else {
+      runMs = 0;
+      // Keep learning the room's background noise while nobody is talking
+      if (!speechOn) {
+        noiseFloor = noiseFloor * 0.97 + level * 0.03;
+        threshold = Math.max(0.022, noiseFloor * 3.5);
+      }
     }
     if (speechOn) {
       const talking = now - speechStart;
@@ -210,6 +222,14 @@ function tick() {
 async function endTurn(rambled) {
   if (S.state !== "listening" || !speechOn) return;
   const seconds = (performance.now() - speechStart) / 1000;
+
+  // Under ~0.8s of actual voice is a cough, a click or noise, not an answer
+  if (voicedMs < 800 && !rambled) {
+    speechOn = false; voicedMs = 0; runMs = 0;
+    await stopRecorder(); startRecorder();
+    return;
+  }
+
   setState("thinking");
   const blob = await stopRecorder();
   maybeAck();
@@ -228,9 +248,10 @@ async function endTurn(rambled) {
   } catch (e) {
     caption("Connection problem. Please answer again."); return beginListening();
   }
-  if (data.retry) { caption("Sorry, I didn't catch that. Could you say it again?"); return beginListening(); }
+  if (data.retry) { $("heard").textContent = "I couldn't make out any words. Please say it again, a little closer to the mic."; return beginListening(); }
 
   addTranscript("me", data.heard);
+  $("heard").textContent = `I heard: "${data.heard}"`;
   if (data.stage_index !== undefined) updateStages(data.stage_index);
 
   const completed = await speak(data.sentences, data.reply);
@@ -273,6 +294,7 @@ $("startBtn").onclick = async () => {
       body: JSON.stringify({ role: $("role").value, minutes: S.minutes, voice: S.voice,
         mode: S.mode, coaching: S.coachingMode === "on", focus: [...S.focus] }),
     })).json();
+    S.allowInterrupt = S.interruptMode === "on";
     S.session = data.session_id; S.interviewer = data.interviewer; S.stages = data.stages; S.stageIndex = 0;
     $("who").textContent = data.interviewer;
     $("transcript").innerHTML = "";
@@ -371,3 +393,36 @@ function animateRing(target) {
   const step = () => { p = Math.min(target, p + 2); el.style.setProperty("--p", p); if (p < target) requestAnimationFrame(step); };
   step();
 }
+
+// ---------------------------------------------------------------- microphone test
+
+$("micTestBtn").onclick = async () => {
+  const btn = $("micTestBtn"), out = $("micTestResult");
+  try {
+    btn.disabled = true;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const testCtx = new AudioContext();
+    const an = testCtx.createAnalyser(); an.fftSize = 1024;
+    testCtx.createMediaStreamSource(stream).connect(an);
+    const rec = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" }); const parts = [];
+    rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+    rec.start(250);
+    let peak = 0, quiet = 1;
+    for (let i = 5; i > 0; i--) {
+      btn.textContent = `Speak now: "MCP connects agents to tools"... ${i}`;
+      for (let j = 0; j < 20; j++) { const l = rms(an); peak = Math.max(peak, l); quiet = Math.min(quiet, l); await sleep(50); }
+    }
+    const blob = await new Promise((r) => { rec.onstop = () => r(new Blob(parts, { type: "audio/webm" })); rec.stop(); });
+    stream.getTracks().forEach((t) => t.stop()); testCtx.close();
+    btn.textContent = "Checking…";
+    const form = new FormData(); form.append("audio", blob, "test.webm");
+    const res = await (await fetch("/api/transcribe", { method: "POST", body: form })).json();
+    const noisy = quiet > 0.02, soft = peak < 0.05;
+    out.innerHTML = `<b>I heard:</b> "${escapeHtml(res.text || "(nothing clear)")}"<br>` +
+      `Voice level: ${soft ? "⚠️ too quiet, move closer to the mic" : "✅ good"} · Background: ${noisy ? "⚠️ noisy, find a quieter spot or turn off TV/videos" : "✅ quiet"}`;
+  } catch (e) {
+    out.textContent = "Microphone test failed: " + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = "🎙️ Test my microphone";
+  }
+};

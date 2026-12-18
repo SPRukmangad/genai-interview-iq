@@ -62,6 +62,18 @@
       <input type="range" id="patience" min="1.2" max="4" step="0.2" value="2.0">
       <p class="hint">Raise it if you get cut off while thinking. You can also press <kbd>Space</kbd> to finish an answer.</p>
 
+      <div class="row">
+        <div>
+          <label>Let me interrupt the interviewer</label>
+          <div class="seg" id="interrupt">
+            <button data-v="on" class="on">On (use headphones)</button><button data-v="off">Off (laptop speakers)</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="micTestBtn" class="ghost" style="margin-top:16px">🎙️ Test my microphone</button>
+      <p id="micTestResult" class="hint"></p>
+
       <button id="startBtn" class="primary">Start interview</button>
       <p id="status" class="hint"></p>
     </div>
@@ -98,6 +110,7 @@
     <div class="who" id="who">Maya</div>
     <div class="state" id="stateText">Connecting…</div>
     <div class="caption" id="caption"></div>
+    <div class="hint" id="heard"></div>
     <div class="you-meter"><span>You</span><div class="bar"><div id="micLevel"></div></div></div>
   </div>
 

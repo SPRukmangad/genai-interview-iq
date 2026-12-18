@@ -107,6 +107,11 @@ def turn(
     return {"heard": answer, "sentences": split_sentences(result["reply"]), **result}
 
 
+@app.post("/api/transcribe")
+def transcribe_only(audio: UploadFile = File(...)):
+    return {"text": transcribe(audio.file.read(), audio.filename or "test.webm")}
+
+
 @app.post("/api/tts")
 def tts(request: SpeakRequest):
     return Response(speaker.synthesize(request.text, request.voice), media_type="audio/wav")
