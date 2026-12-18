@@ -19,6 +19,9 @@ The project combines a custom Retrieval-Augmented Generation (RAG) pipeline with
 
 ## Voice interview coach (browser)
 
+**Also includes:** animated, narrated diagram explainers for any concept (generated from your notes, laid out automatically, with a 3D tilt view), concept cards with quizzes, and an interview-readiness tracker that combines quiz and interview scores per topic.
+
+
 A realistic, hands-free spoken mock interview, grounded in your resume and your own study notes.
 
 ```text

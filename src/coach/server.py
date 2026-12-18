@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from coach.interview import CONCEPT_TOPICS, InterviewCoach
 from coach.knowledge import KnowledgeBase
-from coach.learn import LessonBuilder, Progress
+from coach.learn import ExplainerBuilder, LessonBuilder, Progress
 from coach.speech import Speaker, split_sentences, transcribe
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -28,6 +28,7 @@ knowledge = KnowledgeBase().load_or_build()
 coach = InterviewCoach(knowledge)
 speaker = Speaker()
 lessons = LessonBuilder(knowledge)
+explainers = ExplainerBuilder(knowledge)
 progress = Progress()
 
 app = FastAPI(title="GenAI Interview IQ - Voice Coach")
@@ -152,6 +153,23 @@ def learn(topic: str, refresh: bool = False):
         return lessons.lesson(topic, refresh=refresh)
     except KeyError:
         raise HTTPException(404, f"Unknown topic: {topic}")
+
+
+class ExplainRequest(BaseModel):
+    subject: str
+    refresh: bool = False
+
+
+@app.post("/api/explain")
+def explain(request: ExplainRequest):
+
+    if len(request.subject.strip()) < 3:
+        raise HTTPException(400, "Ask about a concept, e.g. 'How does HNSW work?'")
+
+    try:
+        return explainers.explain(request.subject, refresh=request.refresh)
+    except ValueError as error:
+        raise HTTPException(502, str(error))
 
 
 @app.post("/api/quiz")

@@ -4,96 +4,122 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interview IQ · Voice Interview</title>
-<link rel="stylesheet" href="/static/style.css?v=2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+<link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 
-<nav id="nav" class="nav">
-  <button data-screen="setup" class="on">🎙️ Interview</button>
-  <button data-screen="learn">📚 Learn</button>
-  <button data-screen="ready">📈 Readiness</button>
-</nav>
+<header id="appbar" class="appbar">
+  <div class="appbar-brand" data-go="home"><div class="logo-orb sm"></div><b>Interview IQ</b></div>
+  <nav id="nav" class="nav">
+    <button data-screen="home" class="on">🏠 Home</button>
+    <button data-screen="learn">📚 Learn</button>
+    <button data-screen="setup">🎙️ Practice</button>
+    <button data-screen="ready">📈 Progress</button>
+  </nav>
+  <div class="ready-pill" id="readyPill" data-go="ready" title="Interview readiness">–%</div>
+</header>
+<div id="toast" class="toast"></div>
 
-<!-- ============ SETUP ============ -->
-<section id="setup" class="screen active">
-  <header class="brand">
-    <div class="logo-orb"></div>
+<!-- ============ HOME ============ -->
+<section id="home" class="screen active">
+  <div class="home-hero">
     <div>
-      <h1>Interview IQ</h1>
-      <p>Realistic voice interviews, grounded in your resume and your own study notes.</p>
+      <p class="eyebrow">Your AI interview coach</p>
+      <h1 class="display">Learn it. <span class="grad">Say it.</span> Get hired.</h1>
+      <p class="lead">Animated explainers and quizzes built from your bootcamp, AI Infusion and Nitmonk notes, then realistic voice interviews that correct you as you go.</p>
+      <div class="explain-bar big">
+        <input id="homeAsk" placeholder="Explain anything… e.g. How does HNSW vector search work?">
+        <button id="homeAskBtn" class="primary slim">▶ Explain it</button>
+      </div>
     </div>
-  </header>
+    <div class="home-ring" data-go="ready">
+      <div class="ring-score" id="homeRing" style="--p:0"><div><b id="homeRingVal">0%</b><small>interview ready</small></div></div>
+      <p class="hint center" id="homeRingText"></p>
+    </div>
+  </div>
 
+  <div class="paths">
+    <div class="path" data-go="learn">
+      <div class="path-icon">📺</div><h3>Learn visually</h3>
+      <p>Narrated, animated diagrams, then concept cards and a quiz.</p><span class="go">Start learning →</span>
+    </div>
+    <div class="path" data-go="drill">
+      <div class="path-icon">🎯</div><h3>Voice drill · 10 min</h3>
+      <p>Grilled 3 levels deep on 1–4 topics, corrected after every answer.</p><span class="go">Drill a topic →</span>
+    </div>
+    <div class="path" data-go="mock">
+      <div class="path-icon">🧑‍💼</div><h3>Full mock interview</h3>
+      <p>Resume, project deep dive, concepts, system design, behavioural.</p><span class="go">Start a mock →</span>
+    </div>
+  </div>
+
+  <h2 class="section-title">Up next for you</h2>
+  <div id="homeNext" class="next-strip"></div>
+</section>
+
+<!-- ============ PRACTICE (SETUP) ============ -->
+<section id="setup" class="screen">
   <div class="grid">
     <div class="panel">
-      <h2>Your interview</h2>
-
-      <div class="row">
-        <div>
-          <label>Mode</label>
-          <div class="seg" id="mode">
-            <button data-v="interview" class="on">Full interview</button><button data-v="drill">Topic drill (~10 min)</button>
-          </div>
-        </div>
-        <div>
-          <label>Feedback</label>
-          <div class="seg" id="coaching">
-            <button data-v="on" class="on">Correct me as I go</button><button data-v="off">Real interview</button>
-          </div>
-        </div>
+      <p class="step-label"><span>1</span> Choose a format</p>
+      <div class="mode-cards" id="mode">
+        <button data-v="drill"><b>🎯 Topic drill</b><small>~10 min · 1–4 topics · fastest way to learn</small></button>
+        <button data-v="interview" class="on"><b>🧑‍💼 Full interview</b><small>All stages, like the real thing</small></button>
+      </div>
+      <div class="seg wide" id="coaching">
+        <button data-v="on" class="on">✅ Correct me as I go</button><button data-v="off">🤐 Real interview (feedback at the end)</button>
       </div>
 
-      <label id="topicsLabel">Topics <small id="topicsHint">(optional: pick any to make sure they're covered)</small></label>
+      <p class="step-label"><span>2</span> Topics <small id="topicsHint">(optional: pick any to make sure they're covered)</small></p>
       <div id="topics" class="chips"></div>
 
-      <label>Role you're interviewing for <small>(paste a job description for best results)</small></label>
-      <textarea id="role" rows="7">Staff AI Engineer (Remote). Build production agentic AI systems: LLM agents, RAG, multi-agent orchestration, MCP/A2A tool integrations, evaluations and observability, deployed on AWS (Bedrock, AgentCore). Lead technical design and mentor engineers. 4+ years.</textarea>
-
+      <p class="step-label"><span>3</span> Check your mic, then start</p>
       <div class="row">
-        <div>
-          <label>Length</label>
-          <div class="seg" id="minutes">
-            <button data-v="20">20 min</button><button data-v="30" class="on">30 min</button><button data-v="45">45 min</button>
-          </div>
-        </div>
-        <div>
-          <label>Interviewer</label>
-          <div class="seg" id="voice">
-            <button data-v="female" class="on">Maya</button><button data-v="male">Arjun</button>
-          </div>
-        </div>
+        <button id="micTestBtn" class="ghost">🎙️ Test my microphone</button>
       </div>
-
-      <label>Patience: how long a pause ends your answer <b id="patienceVal">2.0s</b></label>
-      <input type="range" id="patience" min="1.2" max="4" step="0.2" value="2.0">
-      <p class="hint">Raise it if you get cut off while thinking. You can also press <kbd>Space</kbd> to finish an answer.</p>
-
-      <div class="row">
-        <div>
-          <label>Let me interrupt the interviewer</label>
-          <div class="seg" id="interrupt">
-            <button data-v="on" class="on">On (use headphones)</button><button data-v="off">Off (laptop speakers)</button>
-          </div>
-        </div>
-      </div>
-
-      <button id="micTestBtn" class="ghost" style="margin-top:16px">🎙️ Test my microphone</button>
       <p id="micTestResult" class="hint"></p>
-
       <button id="startBtn" class="primary">Start interview</button>
       <p id="status" class="hint"></p>
+
+      <details class="more">
+        <summary>⚙️ Interview settings</summary>
+        <div class="row">
+          <div>
+            <label>Length</label>
+            <div class="seg" id="minutes">
+              <button data-v="20">20 min</button><button data-v="30" class="on">30 min</button><button data-v="45">45 min</button>
+            </div>
+          </div>
+          <div>
+            <label>Interviewer</label>
+            <div class="seg" id="voice">
+              <button data-v="female" class="on">Maya</button><button data-v="male">Arjun</button>
+            </div>
+          </div>
+          <div>
+            <label>Let me interrupt the interviewer</label>
+            <div class="seg" id="interrupt">
+              <button data-v="on" class="on">On (headphones)</button><button data-v="off">Off (speakers)</button>
+            </div>
+          </div>
+        </div>
+        <label>Patience: how long a pause ends your answer <b id="patienceVal">2.0s</b></label>
+        <input type="range" id="patience" min="1.2" max="4" step="0.2" value="2.0">
+        <p class="hint">Raise it if you get cut off while thinking. You can also press <kbd>Space</kbd> to finish an answer.</p>
+        <label>Role you're interviewing for <small>(paste a job description for best results)</small></label>
+        <textarea id="role" rows="6">Staff AI Engineer (Remote). Build production agentic AI systems: LLM agents, RAG, multi-agent orchestration, MCP/A2A tool integrations, evaluations and observability, deployed on AWS (Bedrock, AgentCore). Lead technical design and mentor engineers. 4+ years.</textarea>
+      </details>
     </div>
 
     <div class="panel">
       <h2>How it works</h2>
-      <p class="hint"><b>Correct me as I go:</b> after every answer the interviewer tells you what was right or wrong and gives the correct answer from your notes, then asks the next question. <b>Real interview:</b> no hints; feedback only in the debrief.</p>
       <ol class="how">
-        <li><b>Speak naturally.</b> No buttons. It hears when you start and stop talking.</li>
-        <li><b>Interrupt anytime,</b> just like a real call. It will stop and listen.</li>
-        <li><b>Grilled 3 levels deep</b> on every topic: core question → how it works → production edge case.</li>
-        <li><b>Real structure:</b> warm-up → background → project deep dive → concepts → system design → behavioural → your questions.</li>
-        <li><b>No hints during the interview.</b> Afterwards you get a debrief: every mistake corrected, a strong model answer, and where it's covered in your notes.</li>
-        <li><b>Weak topics come back</b> in your next interview until you nail them.</li>
+        <li><b>Speak naturally.</b> It hears when you start and stop. Press <kbd>Space</kbd> if you finish early.</li>
+        <li><b>Grilled 3 levels deep:</b> core question → how it works → production edge case.</li>
+        <li><b>Corrected as you go:</b> what was right, what was wrong, and the correct answer from your notes.</li>
+        <li><b>Debrief:</b> score, hire signal, a model answer for every question, and where to revise.</li>
+        <li><b>Weak topics come back</b> until you nail them.</li>
       </ol>
       <h2>Past interviews</h2>
       <div id="history" class="history"><p class="hint">None yet.</p></div>
@@ -103,15 +129,45 @@
 
 <!-- ============ LEARN: topic picker ============ -->
 <section id="learn" class="screen">
-  <header class="brand">
-    <div class="logo-orb"></div>
+  <div class="learn-head">
     <div>
       <h1>Learn the concepts</h1>
-      <p>Bite-size animated cards from your own notes, then a quiz. Get it right on paper, then say it out loud in a voice drill.</p>
+      <p class="hint">📺 Watch an animated explainer → 📚 concept cards + quiz → 🎙️ say it out loud in a drill.</p>
     </div>
-  </header>
+  </div>
+  <div class="explain-bar">
+    <input id="askInput" placeholder="Explain anything… e.g. How does the ReAct loop work?">
+    <button id="askBtn" class="primary slim">▶ Explain it</button>
+  </div>
+  <div class="chips suggest" id="suggest"></div>
   <div id="learnNext" class="next-strip"></div>
   <div id="topicGrid" class="topic-grid"></div>
+</section>
+
+<!-- ============ EXPLAINER ============ -->
+<section id="explain" class="screen">
+  <div class="lesson-top">
+    <button id="explainBack" class="ghost">← Back</button>
+    <div class="lesson-title" id="explainTitle"></div>
+    <div class="explain-ctrl">
+      <button id="x3d" class="ghost" title="Tilt the diagram in 3D">🧊 3D</button>
+      <button id="xVoice" class="ghost" title="Narration on/off">🔊</button>
+    </div>
+  </div>
+  <div class="scene-wrap" id="sceneWrap">
+    <svg id="scene" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="scene-note" id="sceneNote"></div>
+    <div class="scene-loading" id="sceneLoading"><div class="orb thinking big"></div><p>Drawing your explainer from your notes…</p></div>
+  </div>
+  <div class="narration" id="narration"></div>
+  <div class="player">
+    <button id="xPrev" class="ghost" title="Previous step">⏮</button>
+    <button id="xPlay" class="play" title="Play / pause (Space)">⏸</button>
+    <button id="xNext" class="ghost" title="Next step">⏭</button>
+    <div class="timeline" id="timeline"></div>
+    <button id="xReplay" class="ghost" title="Replay">🔁</button>
+  </div>
+  <div id="explainEnd" class="explain-end"></div>
 </section>
 
 <!-- ============ LESSON ============ -->
@@ -186,7 +242,8 @@
   <div class="center"><button id="againBtn" class="primary">Start another interview</button> <button id="toReadyBtn" class="ghost">📈 See my readiness</button></div>
 </section>
 
-<script src="/static/app.js?v=2"></script>
-<script src="/static/learn.js?v=2"></script>
+<script src="/static/app.js?v=4"></script>
+<script src="/static/learn.js?v=4"></script>
+<script src="/static/explain.js?v=4"></script>
 </body>
 </html>

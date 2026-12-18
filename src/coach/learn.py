@@ -248,3 +248,187 @@ class Progress:
             "quizzes_taken": len(data["quizzes"]),
             "average_rating": round(sum(r["stars"] for r in ratings) / len(ratings), 1) if ratings else None,
         }
+
+
+EXPLAINER_PROMPT = """You are a great teacher making a short animated whiteboard explainer (like a 3Blue1Brown / Kurzgesagt style
+video) for a senior AI engineer preparing for interviews. A narrator speaks while a diagram builds up step by step.
+
+SUBJECT: {subject}
+
+Use the reference notes (the learner's own course and video notes) as your source of truth:
+{notes}
+
+Return a JSON object:
+{{
+  "title": "short title",
+  "nodes": [
+    {{"id": "n1", "label": "max 3 words", "kind": "user|agent|llm|tool|db|server|doc|process|memory|layer",
+      "col": 1, "row": 1}}
+  ],
+  "steps": [
+    {{
+      "say": "1-3 spoken sentences, conversational, plain language first then the precise term",
+      "show": ["node ids that appear in this step"],
+      "connect": [["from_id", "to_id", "short edge label or empty"]],
+      "flow": [["from_id", "to_id"]],
+      "focus": ["node ids to highlight now"],
+      "note": "optional on-screen key term or formula, max 8 words"
+    }}
+  ],
+  "recap": "one sentence summary the learner can repeat in an interview"
+}}
+Layout: a grid with col 1-5 (left to right) and row 1-4 (top to bottom). Give every node a unique (col,row).
+Lay the main flow left to right. 5-9 nodes. Use kind "layer" for stacked layers (e.g. transformer layers, index levels).
+Steps: 6-10 steps, each adding a little. "flow" animates data moving along an existing or new connection;
+use it to show requests and responses travelling. Only connect nodes that are shown in that step or earlier.
+Accuracy first: never invent protocol, API or product details that the notes or well-established knowledge don't support."""
+
+KINDS = {"user", "agent", "llm", "tool", "db", "server", "doc", "process", "memory", "layer"}
+
+
+def clean_scene(scene: dict) -> dict:
+    """
+    Make an LLM-written scene safe to draw: unique grid cells, known
+    node kinds, and steps that only reference nodes that exist.
+    """
+
+    nodes, used = [], set()
+
+    for n in scene.get("nodes", [])[:12]:
+        if not n.get("id"):
+            continue
+        col = min(5, max(1, int(n.get("col", 1) or 1)))
+        row = min(4, max(1, int(n.get("row", 1) or 1)))
+        while (col, row) in used:                      # nudge overlapping nodes to a free cell
+            row = row % 4 + 1
+            if (col, row) in used and row == 1:
+                col = col % 5 + 1
+        used.add((col, row))
+        kind = n.get("kind") if n.get("kind") in KINDS else "process"
+        nodes.append({"id": str(n["id"]), "label": str(n.get("label", ""))[:28], "kind": kind, "col": col, "row": row})
+
+    ids = {n["id"] for n in nodes}
+    pair = lambda e: isinstance(e, (list, tuple)) and len(e) >= 2 and e[0] in ids and e[1] in ids
+
+    steps = []
+
+    for s in scene.get("steps", [])[:12]:
+        if not s.get("say"):
+            continue
+        steps.append({
+            "say": str(s["say"]),
+            "show": [i for i in s.get("show", []) if i in ids],
+            "connect": [[e[0], e[1], str(e[2]) if len(e) > 2 and e[2] else ""] for e in s.get("connect", []) if pair(e)],
+            "flow": [[e[0], e[1]] for e in s.get("flow", []) if pair(e)],
+            "focus": [i for i in s.get("focus", []) if i in ids],
+            "note": str(s.get("note", ""))[:80],
+        })
+
+    layout(nodes, [e for s in steps for e in s["connect"]] or [e for s in steps for e in s["flow"]])
+
+    return {"title": scene.get("title", ""), "nodes": nodes, "steps": steps, "recap": scene.get("recap", "")}
+
+
+def layout(nodes: list[dict], edges: list[list]) -> None:
+    """
+    Layered left-to-right layout: a node's column is how many hops it is
+    from a starting node, so arrows mostly point right and don't cut
+    through other boxes. The model's own row order breaks ties.
+    Columns and rows may be fractional: the page spreads them evenly.
+    """
+
+    ids = [n["id"] for n in nodes]
+    out = {i: [] for i in ids}
+    incoming = {i: 0 for i in ids}
+
+    for a, b, *_ in edges:
+        if b not in out[a] and a != b:
+            out[a].append(b)
+            incoming[b] += 1
+
+    depth = {}
+    starts = [i for i in ids if incoming[i] == 0] or ids[:1]
+    queue = [(i, 0) for i in starts]
+
+    while queue:                                       # breadth-first: first visit wins, so cycles terminate
+        node_id, d = queue.pop(0)
+        if node_id in depth:
+            continue
+        depth[node_id] = d
+        queue.extend((nxt, d + 1) for nxt in out[node_id] if nxt not in depth)
+
+    for n in nodes:                                    # unconnected nodes keep the model's column
+        depth.setdefault(n["id"], max(0, n["col"] - 1))
+
+    # A column holds at most 4 nodes; push overflow to the right
+    by_col: dict[int, list[dict]] = {}
+    for n in sorted(nodes, key=lambda n: (depth[n["id"]], n["row"])):
+        col = depth[n["id"]]
+        while len(by_col.get(col, [])) >= 4:
+            col += 1
+        by_col.setdefault(col, []).append(n)
+
+    columns = sorted(by_col)
+
+    def place(cols: list[int], xs: list[float], center: float, gap: float) -> None:
+        for col, x in zip(cols, xs):
+            members = by_col[col]
+            for idx, n in enumerate(members):
+                n["col"] = round(x, 2)
+                n["row"] = round(min(4.2, max(0.8, center + (idx - (len(members) - 1) / 2) * gap)), 2)
+
+    if len(columns) <= 5:
+        spacing = min(1.6, 4 / max(1, len(columns) - 1)) if len(columns) > 1 else 0
+        first = 3 - spacing * (len(columns) - 1) / 2
+        place(columns, [first + k * spacing for k in range(len(columns))], 2.5, 1.05)
+    else:
+        # Long chains wrap into a U: left-to-right on top, right-to-left below (reads like a loop)
+        half = (len(columns) + 1) // 2
+        top, bottom = columns[:half], columns[half:]
+        spacing = 4 / max(1, half - 1)
+        place(top, [1 + k * spacing for k in range(len(top))], 1.5, 0.9)
+        place(bottom, [5 - k * spacing for k in range(len(bottom))], 3.6, 0.9)
+
+
+class ExplainerBuilder:
+    """
+    Animated, narrated diagram explainers for a topic or any question.
+    Cached on disk: each subject costs one LLM call.
+    """
+
+    def __init__(self, knowledge: KnowledgeBase):
+
+        self.knowledge = knowledge
+        self.dir = Path(settings.coach_data_dir) / "explainers"
+        self.dir.mkdir(parents=True, exist_ok=True)
+
+    def explain(self, subject: str, refresh: bool = False) -> dict:
+
+        subject = subject.strip()[:200]
+        path = self.dir / f"{slug(subject)[:80]}.json"
+
+        if path.exists() and not refresh:
+            return json.loads(path.read_text(encoding="utf-8"))
+
+        query = CONCEPT_TOPICS.get(subject, subject)
+        results = self.knowledge.search(query, top_k=5, candidates=12)
+        notes = KnowledgeBase.format_notes(results, max_chars=6000)
+
+        scene = chat_json(
+            [{"role": "user", "content": EXPLAINER_PROMPT.format(subject=query, notes=notes)}],
+            model=settings.evaluator_model,
+            temperature=0.4,
+            max_tokens=4000,
+        )
+
+        scene = clean_scene(scene)
+
+        if len(scene["steps"]) < 2 or len(scene["nodes"]) < 2:
+            raise ValueError("The model returned an unusable diagram; try again.")
+
+        scene["subject"] = subject
+        scene["sources"] = sorted({r["document"]["source"] for r in results})
+
+        path.write_text(json.dumps(scene, indent=2, ensure_ascii=False), encoding="utf-8")
+
+        return scene

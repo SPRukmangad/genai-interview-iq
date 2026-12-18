@@ -10,20 +10,65 @@ const STATUS_EMOJI = { "Interview-ready": "🟢", "Almost there": "🔵", "Learn
 const baseShow = show;
 show = function (screen) {
   baseShow(screen);
-  $("nav").classList.toggle("hidden", ["interview", "grading", "lesson"].includes(screen));
+  $("appbar").classList.toggle("hidden", ["interview", "grading", "lesson", "explain"].includes(screen));
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.screen === screen));
   window.scrollTo(0, 0);
 };
 
-document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => {
-  if (b.dataset.screen === "learn") openLearn();
-  else if (b.dataset.screen === "ready") openReadiness();
+function go(where) {
+  if (where === "learn") openLearn();
+  else if (where === "ready") openReadiness();
+  else if (where === "home") openHome();
+  else if (where === "drill") { show("setup"); $("mode").querySelector('[data-v="drill"]').click(); toast("Pick 1–4 topics, then press Start"); }
+  else if (where === "mock") { show("setup"); $("mode").querySelector('[data-v="interview"]').click(); }
   else show("setup");
-});
+}
+document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => go(b.dataset.screen));
+document.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => go(el.dataset.go));
+
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3200);
+}
 
 async function getReadiness() {
   L.readiness = await (await fetch("/api/readiness")).json();
+  $("readyPill").textContent = `${L.readiness.overall}% ready`;
+  $("readyPill").style.borderColor = pctColor(L.readiness.overall);
   return L.readiness;
+}
+
+function nextCards(r, el) {
+  el.innerHTML = r.next.map((n) => `
+    <div class="next-card" data-topic="${escapeHtml(n.topic)}" data-action="${n.action}">
+      <small>Up next · ${n.action === "drill" ? "🎙️ voice drill" : "📺 watch + quiz"}</small>
+      <b>${escapeHtml(n.topic)}</b><span class="hint">${escapeHtml(n.why)}</span>
+    </div>`).join("");
+  el.querySelectorAll(".next-card").forEach((c) => c.onclick = () =>
+    c.dataset.action === "drill" ? startDrill(c.dataset.topic) : openLesson(c.dataset.topic));
+}
+
+// ---------------------------------------------------------------- home
+
+async function openHome() {
+  show("home");
+  const r = await getReadiness();
+  $("homeRingVal").textContent = r.overall + "%";
+  $("homeRing").style.setProperty("--c", pctColor(r.overall));
+  $("homeRingText").textContent = `${STATUS_EMOJI[r.status]} ${r.status} · ${r.ready_topics}/${r.total_topics} topics ready`;
+  let p = 0; const step = () => { p = Math.min(r.overall, p + 1); $("homeRing").style.setProperty("--p", p); if (p < r.overall) requestAnimationFrame(step); };
+  step();
+  nextCards(r, $("homeNext"));
+}
+
+const SUGGESTIONS = ["How the ReAct agent loop works", "How MCP host, client and server talk", "How hybrid search with RRF works",
+  "How HNSW vector search works", "How self-attention works", "A2A task lifecycle between agents", "How LLM-as-judge evals work",
+  "How a production RAG pipeline works", "How prompt injection attacks an agent", "How AgentCore Runtime, Memory and Gateway fit"];
+
+function askBox(input, button) {
+  const run = () => { const q = input.value.trim(); if (q.length >= 3) openExplainer(q); else toast("Type a concept to explain"); };
+  button.onclick = run;
+  input.onkeydown = (e) => { if (e.key === "Enter") run(); };
 }
 
 // ---------------------------------------------------------------- topic picker
@@ -31,13 +76,9 @@ async function getReadiness() {
 async function openLearn() {
   show("learn");
   const r = await getReadiness();
-  $("learnNext").innerHTML = r.next.map((n) => `
-    <div class="next-card" data-topic="${escapeHtml(n.topic)}" data-action="${n.action}">
-      <small>Up next · ${n.action === "drill" ? "🎙️ voice drill" : "📚 learn + quiz"}</small>
-      <b>${escapeHtml(n.topic)}</b><span class="hint">${escapeHtml(n.why)}</span>
-    </div>`).join("");
-  $("learnNext").querySelectorAll(".next-card").forEach((c) => c.onclick = () =>
-    c.dataset.action === "drill" ? startDrill(c.dataset.topic) : openLesson(c.dataset.topic));
+  $("suggest").innerHTML = SUGGESTIONS.map((t) => `<button>▶ ${escapeHtml(t)}</button>`).join("");
+  $("suggest").querySelectorAll("button").forEach((b) => b.onclick = () => openExplainer(b.textContent.slice(2)));
+  nextCards(r, $("learnNext"));
 
   $("topicGrid").innerHTML = r.topics.map((t, i) => `
     <div class="tile" style="animation-delay:${i * 40}ms">
@@ -46,10 +87,12 @@ async function openLearn() {
       <div class="meter"><div data-w="${t.score}" style="background:${pctColor(t.score)}"></div></div>
       <div class="meta">Quiz: ${t.quiz == null ? "–" : t.quiz + "%"} · Interview: ${t.interview == null ? "–" : t.interview + "%"}</div>
       <div class="acts">
+        <button class="ghost" data-watch="${escapeHtml(t.topic)}">📺 Watch</button>
         <button class="ghost" data-learn="${escapeHtml(t.topic)}">📚 Learn</button>
         <button class="ghost" data-drill="${escapeHtml(t.topic)}">🎙️ Drill</button>
       </div>
     </div>`).join("");
+  $("topicGrid").querySelectorAll("[data-watch]").forEach((b) => b.onclick = () => openExplainer(b.dataset.watch));
   $("topicGrid").querySelectorAll("[data-learn]").forEach((b) => b.onclick = () => openLesson(b.dataset.learn));
   $("topicGrid").querySelectorAll("[data-drill]").forEach((b) => b.onclick = () => startDrill(b.dataset.drill));
   requestAnimationFrame(() => document.querySelectorAll("#topicGrid .meter div").forEach((d) => d.style.width = d.dataset.w + "%"));
@@ -114,7 +157,8 @@ function render(direction) {
     html = `<div class="card"><span class="emoji">🎯</span><h2>${escapeHtml(les.topic)}</h2>
       <p class="simple">${escapeHtml(les.tagline || "")}</p>
       <p class="hint">${les.cards.length} concept cards → how it fits together → common traps → ${les.quiz.length}-question quiz.</p>
-      <div>${(les.sources || []).map((s) => `<span class="src">📘 ${escapeHtml(s)}</span>`).join("")}</div></div>`;
+      <div>${(les.sources || []).map((s) => `<span class="src">📘 ${escapeHtml(s)}</span>`).join("")}</div>
+      <button class="ghost" id="watchFirst" style="margin-top:14px">📺 Watch the animated explainer first</button></div>`;
   } else if (step.kind === "card") {
     const c = step.c;
     html = `<div class="card"><span class="emoji">${escapeHtml(c.emoji || "💡")}</span><h2>${escapeHtml(c.title)}</h2>
@@ -174,6 +218,8 @@ function render(direction) {
 
   card.querySelectorAll(".flip").forEach((f) => f.onclick = () => f.classList.toggle("open"));
   card.querySelectorAll(".opt").forEach((b) => b.onclick = () => answer(+b.dataset.k));
+  const watch = card.querySelector("#watchFirst");
+  if (watch) watch.onclick = () => openExplainer(L.topic, "lesson");
   const hear = card.querySelector("[data-say]");
   if (hear) hear.onclick = () => sayAloud(step.c.say_it, hear);
 
@@ -327,3 +373,7 @@ async function saveRating() {
 }
 
 $("toReadyBtn").onclick = () => openReadiness();
+
+askBox($("askInput"), $("askBtn"));
+askBox($("homeAsk"), $("homeAskBtn"));
+openHome();
