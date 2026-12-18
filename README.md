@@ -17,7 +17,51 @@ The project combines a custom Retrieval-Augmented Generation (RAG) pipeline with
 - **Pluggable LLM layer**: Groq or local Ollama, selected with `LLM_PROVIDER` in `.env`.
 - **Unit tests** for the RAG components, agents, tools, memory and providers (LLMs are replaced with fakes, so tests run offline).
 
-## Run an interview
+## Voice interview coach (browser)
+
+A realistic, hands-free spoken mock interview, grounded in your resume and your own study notes.
+
+```text
+Browser mic ─► voice activity detection ─► record ─► Groq Whisper (speech-to-text)
+                                                         │
+                     Interviewer agent (gpt-oss-20b, fast) ◄─ resume + RAG over study notes
+                                                         │
+Browser speaker ◄─ sentence-by-sentence TTS ◄────────────┘   (Groq Orpheus, or local Kokoro)
+
+Every answer ─► background grader (gpt-oss-120b) ─► corrections, model answer, cited notes
+```
+
+- **Hands-free turn-taking**: the browser detects when you start and stop speaking (adjustable pause tolerance), and you can **interrupt** the interviewer mid-sentence.
+- **Real interview structure**: warm-up → background → project deep dive → concepts → system design → behavioural → your questions, scaled to 20/30/45 minutes.
+- **Grounded**: concept and design questions are generated from retrieved chunks of your own notes (two-stage retrieval with cross-encoder reranking over a persistent index).
+- **Stays in character**: no hints during the interview; it probes vague or wrong answers like a real interviewer and cuts in if you ramble for over 2.5 minutes.
+- **Debrief**: score per answer and stage, hire signal, what was wrong, what was missing, a strong model answer you can listen to, and which of your notes cover it.
+- **Spaced retesting**: weak concept topics are stored and asked again in the next interview.
+- **Free-tier friendly**: fast model for conversation, strong model for grading in a single background worker, automatic model fallback on rate limits.
+
+Setup (add to `.env`):
+
+```text
+KNOWLEDGE_DIRS=["path/to/your/notes", "path/to/more/notes"]   # HTML, Markdown, PDF, TXT
+RESUME_PATH=path/to/resume.pdf
+```
+
+Download the local Kokoro voice into `models/` (fallback when Groq Orpheus is unavailable):
+
+```bash
+curl -L -o models/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+curl -L -o models/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+```
+
+Run, then open http://127.0.0.1:8765 in Chrome or Edge:
+
+```bash
+uv run python src/coach/server.py
+```
+
+The first start builds the notes index (a few minutes on CPU); later starts load it from `.cache/`.
+
+## Run a text interview
 
 ```bash
 uv sync

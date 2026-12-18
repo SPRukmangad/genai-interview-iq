@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview IQ · Voice Interview</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ============ SETUP ============ -->
+<section id="setup" class="screen active">
+  <header class="brand">
+    <div class="logo-orb"></div>
+    <div>
+      <h1>Interview IQ</h1>
+      <p>Realistic voice interviews, grounded in your resume and your own study notes.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Your interview</h2>
+
+      <div class="row">
+        <div>
+          <label>Mode</label>
+          <div class="seg" id="mode">
+            <button data-v="interview" class="on">Full interview</button><button data-v="drill">Topic drill (~10 min)</button>
+          </div>
+        </div>
+        <div>
+          <label>Feedback</label>
+          <div class="seg" id="coaching">
+            <button data-v="on" class="on">Correct me as I go</button><button data-v="off">Real interview</button>
+          </div>
+        </div>
+      </div>
+
+      <label id="topicsLabel">Topics <small id="topicsHint">(optional: pick any to make sure they're covered)</small></label>
+      <div id="topics" class="chips"></div>
+
+      <label>Role you're interviewing for <small>(paste a job description for best results)</small></label>
+      <textarea id="role" rows="7">Staff AI Engineer (Remote). Build production agentic AI systems: LLM agents, RAG, multi-agent orchestration, MCP/A2A tool integrations, evaluations and observability, deployed on AWS (Bedrock, AgentCore). Lead technical design and mentor engineers. 4+ years.</textarea>
+
+      <div class="row">
+        <div>
+          <label>Length</label>
+          <div class="seg" id="minutes">
+            <button data-v="20">20 min</button><button data-v="30" class="on">30 min</button><button data-v="45">45 min</button>
+          </div>
+        </div>
+        <div>
+          <label>Interviewer</label>
+          <div class="seg" id="voice">
+            <button data-v="female" class="on">Maya</button><button data-v="male">Arjun</button>
+          </div>
+        </div>
+      </div>
+
+      <label>Patience: how long a pause ends your answer <b id="patienceVal">2.0s</b></label>
+      <input type="range" id="patience" min="1.2" max="4" step="0.2" value="2.0">
+      <p class="hint">Raise it if you get cut off while thinking. You can also press <kbd>Space</kbd> to finish an answer.</p>
+
+      <button id="startBtn" class="primary">Start interview</button>
+      <p id="status" class="hint"></p>
+    </div>
+
+    <div class="panel">
+      <h2>How it works</h2>
+      <p class="hint"><b>Correct me as I go:</b> after every answer the interviewer tells you what was right or wrong and gives the correct answer from your notes, then asks the next question. <b>Real interview:</b> no hints; feedback only in the debrief.</p>
+      <ol class="how">
+        <li><b>Speak naturally.</b> No buttons. It hears when you start and stop talking.</li>
+        <li><b>Interrupt anytime,</b> just like a real call. It will stop and listen.</li>
+        <li><b>Grilled 3 levels deep</b> on every topic: core question → how it works → production edge case.</li>
+        <li><b>Real structure:</b> warm-up → background → project deep dive → concepts → system design → behavioural → your questions.</li>
+        <li><b>No hints during the interview.</b> Afterwards you get a debrief: every mistake corrected, a strong model answer, and where it's covered in your notes.</li>
+        <li><b>Weak topics come back</b> in your next interview until you nail them.</li>
+      </ol>
+      <h2>Past interviews</h2>
+      <div id="history" class="history"><p class="hint">None yet.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INTERVIEW ============ -->
+<section id="interview" class="screen">
+  <div class="topbar">
+    <div class="stages" id="stages"></div>
+    <div class="timer" id="timer">00:00</div>
+  </div>
+
+  <div class="stage-area">
+    <div class="orb-wrap">
+      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+      <div class="orb" id="orb"></div>
+    </div>
+    <div class="who" id="who">Maya</div>
+    <div class="state" id="stateText">Connecting…</div>
+    <div class="caption" id="caption"></div>
+    <div class="you-meter"><span>You</span><div class="bar"><div id="micLevel"></div></div></div>
+  </div>
+
+  <div class="controls">
+    <button id="doneBtn" class="ghost" title="Space">I'm done answering ⏎</button>
+    <button id="captionBtn" class="ghost">Captions: on</button>
+    <button id="transcriptBtn" class="ghost">Transcript</button>
+    <button id="endBtn" class="danger">End interview</button>
+  </div>
+
+  <aside id="transcript" class="transcript"></aside>
+</section>
+
+<!-- ============ GRADING ============ -->
+<section id="grading" class="screen">
+  <div class="grading">
+    <div class="orb thinking big"></div>
+    <h2>Grading your interview…</h2>
+    <p class="hint">Checking every answer against your notes and writing model answers.</p>
+  </div>
+</section>
+
+<!-- ============ DEBRIEF ============ -->
+<section id="debrief" class="screen">
+  <div id="report"></div>
+  <div class="center"><button id="againBtn" class="primary">Start another interview</button></div>
+</section>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

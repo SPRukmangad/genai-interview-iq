@@ -10,3 +10,8 @@ wheels/
 # Virtual environments
 .venv
 .env
+
+# Local data: models, caches, private notes
+models/
+.cache/
+knowledge_private/
